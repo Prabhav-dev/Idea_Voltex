@@ -2,35 +2,70 @@
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragment/layout :: main-layout(~{::section}, ~{::title}, null)}">
 <head>
-  <title>IDEA_VOLTEX | Sign Up</title>
+    <title>IDEA_VOLTEX | Create Vault</title>
 </head>
 <body>
 
-<section>
-  <div class="login-container" style="width: 350px;">
-    <h2>Create Account</h2>
+<section class="auth-wrapper">
+    <div class="card-3d auth-card" style="max-width: 480px;">
+        <span class="vault-chip">MULTI-CIPHER ONBOARDING</span>
+        <h2 style="margin-top: 14px;">Create Encrypted Vault</h2>
+        <p class="auth-subtitle">Your identity, account number, and balance are AEAD-encrypted at rest.</p>
 
-    <form th:action="@{/signup}" method="post">
+        <form th:action="@{/signup}" th:object="${signupRequest}" method="post">
+            <div class="form-group">
+                <label for="name">Full Name</label>
+                <input id="name" type="text" th:field="*{name}" placeholder="Aarav Sharma" required>
+            </div>
 
-      <input type="text" name="name" placeholder="Full Name" required>
-      <input type="email" name="email" placeholder="Email Address" required>
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input id="email" type="email" th:field="*{email}" placeholder="aarav@example.com" required>
+            </div>
 
-      <input type="password" name="password" placeholder="Password (Min 8 chars)" required>
+            <div class="form-group">
+                <label for="signup-password">Access Key</label>
+                <input id="signup-password" type="password" th:field="*{password}" placeholder="Min 8 chars, Aa1!" required>
+                <div class="strength-bar">
+                    <div id="strength-fill" class="strength-fill"></div>
+                </div>
+                <div id="strength-text" class="strength-hints">Must include uppercase, lowercase, digit, and symbol.</div>
+            </div>
 
-      <h3 style="font-size: 14px; color: #3b82f6; margin: 15px 0 5px 0; text-align: left;">Financial Identity</h3>
-      <input type="text" name="accountNumber" placeholder="Account Number" required>
-      <input type="text" name="walletBalance" placeholder="Initial Balance (INR)">
+            <div class="form-group">
+                <label for="accountNumber">Account Number</label>
+                <input id="accountNumber" type="text" th:field="*{accountNumber}" placeholder="VTX10002489" required>
+            </div>
 
-      <button type="submit">Register Identity</button>
+            <div class="form-group">
+                <label for="walletBalance">Initial Balance (INR)</label>
+                <input id="walletBalance" type="number" step="0.01" min="0" th:field="*{walletBalance}" placeholder="5000.00">
+            </div>
 
-      <p style="font-size: 0.8rem; margin-top: 15px; color: #94a3b8;">
-        Already have a Sentinel ID?
-        <a th:href="@{/login}" style="color: #3b82f6; text-decoration: none;">Login</a>
-      </p>
-    </form>
-  </div>
+            <div class="form-group">
+                <label for="preferredCipher">Default AEAD Cipher Suite</label>
+                <select id="preferredCipher" th:field="*{preferredCipher}">
+                    <option th:each="c : ${ciphers}"
+                            th:value="${c.name()}"
+                            th:text="${c.displayName + ' — ' + c.description}">
+                    </option>
+                </select>
+            </div>
+
+            <button type="submit" class="btn-primary">Provision Encrypted Vault</button>
+        </form>
+
+        <div th:if="${errorMessage}" class="alert alert-error" th:text="${errorMessage}"></div>
+        <div th:if="${param.rateLimited}" class="alert alert-error">
+            Too many registration attempts. Please wait a minute.
+        </div>
+
+        <p style="font-size: 0.86rem; margin-top: 20px; color: var(--text-muted); text-align: center;">
+            Already have a vault?
+            <a th:href="@{/login}" class="auth-link">Sign In</a>
+        </p>
+    </div>
 </section>
-
 
 </body>
 </html>

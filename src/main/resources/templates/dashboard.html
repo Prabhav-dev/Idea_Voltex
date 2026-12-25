@@ -1,54 +1,149 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragment/layout :: main-layout(~{::section}, ~{::title}, ~{::style})}">
+      th:replace="~{fragment/layout :: main-layout(~{::section}, ~{::title}, null)}">
 <head>
-    <title>Sentinel Dashboard</title>
-
-    <style>
-        /* Two-column layout: Sidebar for navigation and Main-Content for primary data */
-        .dashboard-grid {
-            display: grid;
-            grid-template-columns: 260px 1fr;
-            min-height: calc(100vh - 70px); /* Adjusts for the navbar height */
-        }
-
-        .sidebar {
-            background: #1e293b;
-            padding: 25px;
-            border-right: 1px solid #334155;
-        }
-
-        .main-content {
-            padding: 40px;
-            background: #0f172a;
-        }
-
-        /* Card layout for presenting decrypted PII or system metrics */
-        .stats-card {
-            background: #1e293b;
-            padding: 20px;
-            border-radius: 10px;
-            border: 1px solid #334155;
-            margin-top: 20px;
-        }
-
-    </style>
+    <title>IDEA_VOLTEX | 3D Vault Dashboard</title>
 </head>
 <body>
 
-<section>
-    <div class="dashboard-grid">
-        <div class="sidebar">
-            <h3 style="color: #3b82f6;">Sentinel Commands</h3>
-            <p>Status: <span style="color: #22c55e;">Active</span></p>
+<section class="dashboard-shell">
+    <!-- Left Column: 3D Holographic Vault Card + Cipher Suite Settings -->
+    <div class="stack-col">
+        <div class="card-3d vault-card-3d">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="vault-chip">ACTIVE VAULT</span>
+                <span class="cipher-badge" th:text="${profile.preferredCipher.displayName}">ASCON-128</span>
+            </div>
+
+            <h2 style="margin: 16px 0 2px; font-size: 1.35rem;" th:text="${profile.name}">User</h2>
+            <div style="font-size: 0.85rem; color: var(--text-muted);" th:text="${profile.email}">user@example.com</div>
+
+            <div class="balance-label">Available Encrypted Balance</div>
+            <div class="balance-value" th:text="${'₹ ' + #numbers.formatDecimal(profile.balance, 1, 'COMMA', 2, 'POINT')}">₹ 0.00</div>
+
+            <div class="acct-row">
+                <span id="acct-display"
+                      th:attr="data-masked=${profile.maskedAccountNumber}, data-full=${profile.accountNumber}"
+                      th:text="${profile.maskedAccountNumber}">****0000</span>
+                <button type="button" id="toggle-acct-btn" class="btn-secondary">Reveal</button>
+            </div>
         </div>
 
-        <div class="main-content">
-            <h1>Welcome, <span th:text="${user.name}">User</span></h1>
+        <div class="card-3d panel">
+            <h3 style="margin: 0 0 6px; font-size: 1.05rem;">Cipher Suite Preference</h3>
+            <p style="margin: 0 0 14px; font-size: 0.83rem; color: var(--text-muted);">
+                Choose the default AEAD algorithm used to encrypt new transfers and balance updates.
+            </p>
 
-            <div class="stats-card">
-                <h3>Identity Handshake</h3>
-                <p>Access ID: <span th:text="${user.email}" style="font-family: monospace;">email</span></p>
+            <form th:action="@{/dashboard/cipher}" method="post">
+                <div class="form-group">
+                    <label for="cipher-pref">Active Cipher</label>
+                    <select id="cipher-pref" name="preferredCipher">
+                        <option th:each="c : ${ciphers}"
+                                th:value="${c.name()}"
+                                th:selected="${c == profile.preferredCipher}"
+                                th:text="${c.displayName + ' (' + (c.keyBytes * 8) + '-bit key)'}">
+                        </option>
+                    </select>
+                </div>
+                <button type="submit" class="btn-secondary" style="width:100%; padding:10px;">Update Default Cipher</button>
+            </form>
+
+            <div th:if="${cipherUpdated}" class="alert alert-success"
+                 th:text="${'Default cipher updated to ' + cipherUpdated}"></div>
+        </div>
+    </div>
+
+    <!-- Right Column: Secure Transfer Console + Transaction History -->
+    <div class="stack-col">
+        <div class="card-3d panel" data-tilt="off">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div>
+                    <h3 style="margin: 0; font-size: 1.2rem;">Encrypted Transfer Console</h3>
+                    <p style="margin: 4px 0 0; font-size: 0.84rem; color: var(--text-muted);">
+                        Sender identity is bound to your authenticated session. Amounts use exact BigDecimal precision.
+                    </p>
+                </div>
+                <span class="vault-chip">CSRF + AEAD PROTECTED</span>
+            </div>
+
+            <form id="transfer-form" style="margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;">
+                <div class="form-group" style="margin:0;">
+                    <label for="tx-receiver">Receiver Email or Account #</label>
+                    <input id="tx-receiver" type="text" placeholder="receiver@example.com or VTX..." required>
+                </div>
+
+                <div class="form-group" style="margin:0;">
+                    <label for="tx-amount">Amount (INR)</label>
+                    <input id="tx-amount" type="number" step="0.01" min="0.01" placeholder="250.00" required>
+                </div>
+
+                <div class="form-group" style="margin:0;">
+                    <label for="tx-cipher">Encryption Cipher</label>
+                    <select id="tx-cipher">
+                        <option th:each="c : ${ciphers}"
+                                th:value="${c.name()}"
+                                th:selected="${c == profile.preferredCipher}"
+                                th:text="${c.displayName}">
+                        </option>
+                    </select>
+                </div>
+
+                <div class="form-group" style="margin:0;">
+                    <label for="tx-note">Encrypted Memo (Optional)</label>
+                    <input id="tx-note" type="text" maxlength="140" placeholder="Invoice #42">
+                </div>
+
+                <div style="grid-column: 1 / -1;">
+                    <button type="submit" class="btn-primary" style="max-width: 260px;">Execute Encrypted Transfer</button>
+                </div>
+            </form>
+
+            <div id="transfer-feedback"></div>
+        </div>
+
+        <div class="card-3d panel" data-tilt="off">
+            <h3 style="margin: 0 0 4px; font-size: 1.2rem;">Vault Transaction Ledger</h3>
+            <p style="margin: 0; font-size: 0.84rem; color: var(--text-muted);">
+                All amounts and memos are decrypted on-demand with per-transaction random nonces.
+            </p>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Direction</th>
+                        <th>Counterparty</th>
+                        <th>Amount</th>
+                        <th>Cipher Suite</th>
+                        <th>Memo</th>
+                        <th>Status</th>
+                        <th>Timestamp</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(transactions)}">
+                        <td colspan="7" style="text-align:center; color: var(--text-muted); padding: 26px;">
+                            No encrypted transactions recorded yet.
+                        </td>
+                    </tr>
+                    <tr th:each="tx : ${transactions}">
+                        <td>
+                            <span th:class="${tx.direction == 'SENT'} ? 'dir-sent' : 'dir-received'"
+                                  th:text="${tx.direction}">SENT</span>
+                        </td>
+                        <td th:text="${tx.counterparty}" style="font-family: monospace;">a***@example.com</td>
+                        <td style="font-weight: 700;"
+                            th:text="${(tx.direction == 'SENT' ? '- ₹ ' : '+ ₹ ') + #numbers.formatDecimal(tx.amount, 1, 'COMMA', 2, 'POINT')}">
+                            ₹ 0.00
+                        </td>
+                        <td><span class="cipher-badge" th:text="${tx.cipherSuite.displayName}">ASCON-128</span></td>
+                        <td th:text="${tx.note != null ? tx.note : '—'}" style="color: var(--text-muted);">—</td>
+                        <td th:text="${tx.status}" style="color: var(--accent-emerald); font-weight: 600;">COMPLETED</td>
+                        <td th:text="${#temporals.format(tx.timestamp, 'yyyy-MM-dd HH:mm')}" style="color: var(--text-muted);">2026-01-01</td>
+                    </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>

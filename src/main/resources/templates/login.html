@@ -2,32 +2,47 @@
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragment/layout :: main-layout(~{::section}, ~{::title}, null)}">
 <head>
-    <title>IDEA_VOLTEX | Login</title>
+    <title>IDEA_VOLTEX | Vault Login</title>
 </head>
 <body>
 
-<section>
-    <div class="login-container">
-        <h2 style="margin-bottom: 25px;">Secure Login</h2>
+<section class="auth-wrapper">
+    <div class="card-3d auth-card">
+        <span class="vault-chip">AEAD ENCRYPTED ACCESS</span>
+        <h2 style="margin-top: 14px;">Vault Login</h2>
+        <p class="auth-subtitle">Authenticate with HMAC-SHA256 blind indexing &amp; Argon2id</p>
 
         <form th:action="@{/login}" method="post">
+            <div class="form-group">
+                <label for="userId">Email Address</label>
+                <input id="userId" type="email" name="userId" placeholder="you@example.com" required autocomplete="email">
+            </div>
 
-            <input type="text" name="userId" placeholder="User ID / Sentinel ID" required>
+            <div class="form-group">
+                <label for="password">Access Key</label>
+                <input id="password" type="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+            </div>
 
-            <input type="password" name="password" placeholder="Access Key" required>
-
-            <button type="submit">Initialize Session</button>
-
-            <p style="font-size: 0.85rem; margin-top: 20px; color: #94a3b8;">
-                Don't have an account?
-                <a th:href="@{/signup}" style="color: #3b82f6; text-decoration: none;">Sign Up</a>
-            </p>
+            <button type="submit" class="btn-primary">Unlock Vault Session</button>
         </form>
 
-
-        <div th:if="${param.error}" style="color: #ff4b5c; font-size: 13px; margin-top: 15px;">
-            Authentication Failed: Invalid Access Key.
+        <div th:if="${param.error}" class="alert alert-error">
+            Invalid email or access key.
         </div>
+        <div th:if="${param.rateLimited}" class="alert alert-error">
+            Too many login attempts. Please wait a minute before trying again.
+        </div>
+        <div th:if="${param.logout}" class="alert alert-success">
+            Session invalidated securely.
+        </div>
+        <div th:if="${param.registered}" class="alert alert-success">
+            Vault identity created. You may now log in.
+        </div>
+
+        <p style="font-size: 0.86rem; margin-top: 20px; color: var(--text-muted); text-align: center;">
+            New to IDEA_VOLTEX?
+            <a th:href="@{/signup}" class="auth-link">Create Encrypted Vault</a>
+        </p>
     </div>
 </section>
 
