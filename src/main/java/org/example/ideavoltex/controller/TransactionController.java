@@ -1,48 +1,63 @@
 package org.example.ideavoltex.controller;
 
-import org.example.ideavoltex.model.Transaction;
+import jakarta.validation.Valid;
+import org.example.ideavoltex.dto.TransactionViewDto;
+import org.example.ideavoltex.dto.TransferRequest;
+import org.example.ideavoltex.dto.TransferResponse;
+import org.example.ideavoltex.security.VoltexUserDetails;
 import org.example.ideavoltex.service.TransactionService;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
-@Controller
-@RequestMapping("/api/transactions") // Base path for everything in this controller as a manger
+/**
+ * REST API for authenticated, AEAD-encrypted wallet transfers and history.
+ * Sender identity is always derived from the authenticated Spring Security principal.
+ */
+@RestController
+@RequestMapping("/api/transactions")
 public class TransactionController {
 
-    @Autowired
-    private TransactionService service;
+    private final TransactionService transactionService;
 
-    // URL: http://localhost:8080/api/transactions/dashboard
-    @GetMapping("/dashboard")
-    public String showDashboard(Model model) {
-        List<Transaction> transactions = service.getAllTransactions();
-        model.addAttribute("transactions", transactions);
-        return "dashboard";
+    public TransactionController(TransactionService transactionService) {
+        this.transactionService = transactionService;
     }
 
-    // URL: http://localhost:8080/api/transactions/send
-    @PostMapping("/send") // This now correctly appends to the base path
-    @ResponseBody
-    public ResponseEntity<?> send(@RequestBody Map<String, String> request) {
+    @GetMapping
+    public ResponseEntity<List<TransactionViewDto>> listTransactions(
+            @AuthenticationPrincipal VoltexUserDetails principal) {
+        return ResponseEntity.ok(transactionService.getHistoryForUser(principal.getBlindIndex()));
+    }
+
+    @PostMapping("/send")
+    public ResponseEntity<?> send(@Valid @RequestBody TransferRequest request,
+                                  BindingResult bindingResult,
+                                  @AuthenticationPrincipal VoltexUserDetails principal) {
+        if (bindingResult.hasErrors()) {
+            String message = bindingResult.getAllErrors().stream()
+                    .map(e -> e.getDefaultMessage())
+                    .collect(Collectors.joining(" "));
+            return ResponseEntity.badRequest().body(Map.of("error", message));
+        }
+
         try {
-            Transaction result = service.sendMoneySecurely(
-                    request.get("sender"),
-                    request.get("receiver"),
-                    request.get("amount"),
-                    request.get("proof")
-            );
-            return ResponseEntity.ok(result);
+            TransferResponse response = transactionService.sendMoneySecurely(principal.getBlindIndex(), request);
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (SecurityException e) {
-            return ResponseEntity.status(403).body(e.getMessage());
-        } catch (Exception e) {
-            // Keep an eye on the console for MongoDB SSL errors here
-            return ResponseEntity.internalServerError().body("Error: " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         }
     }
 }

@@ -1,14 +1,17 @@
 package org.example.ideavoltex.model;
 
 import lombok.Data;
+import org.example.ideavoltex.crypto.CipherSuite;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
-import java.time.LocalDateTime;
+
+import java.time.Instant;
 
 /**
- * Data model for the 'transactions' collection in MongoDB.
- * Represents a secure ledger entry utilizing Encrypted-at-Rest data
- * and Zero-Knowledge Proof (ZKP) verification markers which will helpful in the future.
+ * MongoDB entity for the 'transactions' collection.
+ * Stores AEAD-encrypted transfer amounts with per-transaction random nonces
+ * and explicit cipher suite metadata.
  */
 @Data
 @Document(collection = "transactions")
@@ -17,31 +20,25 @@ public class Transaction {
     @Id
     private String id;
 
-    // Searchable blind indexes of the participating users
+    @Indexed
     private String senderId;
+
+    @Indexed
     private String receiverId;
 
-    /**
-     * The transaction value encrypted using the Ascon-128 algorithm.
-     * Stored as a Hex-encoded string to ensure database-level privacy.
-     */
+    /** Hex-encoded AEAD ciphertext + tag of the BigDecimal transfer amount. */
     private String encryptedAmount;
 
-    /**
-     * Unique 16-byte initialization vector (IV) used during the Ascon
-     * encryption process to ensure ciphertext uniqueness for identical amounts.
-     */
+    /** Hex-encoded random nonce unique to this transaction. */
     private String nonce;
 
-    /**
-     * ISO-8601 formatted timestamp of when the transaction was finalized.
-     */
-    private LocalDateTime timestamp;
+    /** AEAD cipher suite used to encrypt this transaction. */
+    private CipherSuite cipherSuite;
 
-    /**
-     * Cryptographic proof stamp verifying the validity of the transaction
-     * without revealing private inputs.
-     * Required for PS-401 regulatory compliance and audit trails.
-     */
-    private String zkProofStamp;
+    /** Optional AEAD-encrypted transfer note/memo. */
+    private String encryptedNote;
+
+    private String status;
+
+    private Instant timestamp;
 }

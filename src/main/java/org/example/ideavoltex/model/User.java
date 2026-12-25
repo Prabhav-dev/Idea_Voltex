@@ -1,14 +1,18 @@
 package org.example.ideavoltex.model;
 
 import lombok.Data;
+import org.example.ideavoltex.crypto.CipherSuite;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import java.time.Instant;
+
 /**
- * Data model for the 'users' collection in MongoDB.
- * Implements a "Zero-Knowledge" storage pattern where sensitive
- * identifiable data is stored in encrypted form so to decrypt it later.
+ * MongoDB entity for the 'users' collection.
+ * Sensitive PII and financial fields are stored as AEAD-encrypted envelopes;
+ * deterministic HMAC-SHA256 blind indexes support O(1) lookups without decryption.
  */
 @Data
 @Document(collection = "users")
@@ -17,32 +21,34 @@ public class User {
     @Id
     private String id;
 
-    /**
-     * User's full name, stored as an Ascon-128 encrypted Hex string.
-     * Must be decrypted at the service layer before being sent to the UI.
-     */
+    @Version
+    private Long version;
+
+    /** AEAD-encrypted user full name. */
     private String name;
 
-    /**
-     * Encrypted email address.
-     * Unique index ensures no duplicate accounts exist while maintaining
-     * ciphertext privacy at the database level.
-     */
-    @Indexed(unique = true)
+    /** AEAD-encrypted email address. */
     private String email;
 
-    /**
-     * A deterministic hash (Blind Index) of the user's email/ID.
-     * Used for high-speed O(1) database lookups without requiring
-     * the decryption of the 'email' field.
-     */
-    @Indexed
+    /** HMAC-SHA256 blind index of the normalized email address. */
+    @Indexed(unique = true)
     private String blindIndex;
 
-    /**
-     * One-way cryptographic hash of the user's password.
-     * Generated using the Argon2 memory-hard function to prevent
-     * brute-force and dictionary attacks.
-     */
+    /** Argon2id password hash. */
     private String passwordHash;
+
+    /** AEAD-encrypted account number. */
+    private String encryptedAccountNumber;
+
+    /** HMAC-SHA256 blind index of the normalized account number. */
+    @Indexed(unique = true)
+    private String accountBlindIndex;
+
+    /** AEAD-encrypted BigDecimal wallet balance (bound with blindIndex as AAD). */
+    private String encryptedBalance;
+
+    /** User's preferred AEAD cipher suite for new encryptions. */
+    private CipherSuite preferredCipher = CipherSuite.ASCON_128;
+
+    private Instant createdAt;
 }
