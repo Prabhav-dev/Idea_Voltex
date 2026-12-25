@@ -2,55 +2,100 @@ package org.example.ideavoltex.crypto;
 
 import de.mkammerer.argon2.Argon2;
 import de.mkammerer.argon2.Argon2Factory;
+import org.example.ideavoltex.config.CryptoProperties;
+import org.springframework.stereotype.Service;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
+import java.util.Locale;
 
 /**
- * Provides deterministic indexing and secure password management.
- * * This class handles:
- * 1. Blind Indexing: Allowing data lookups without decrypting PII.
- * 2. Argon2 Hashing: Secure, memory-hard password storage to resist GPU cracking.
- * This is the base of all
+ * Provides HMAC-SHA256 deterministic blind indexing and Argon2id password hashing.
  */
+@Service
 public class BlindIndexer {
 
-    // Argon2 instance for password hashing and verification
-    private static final Argon2 argon2 = Argon2Factory.create();
+    private static final HexFormat HEX = HexFormat.of();
 
-    // System-wide salt (pepper) to increase entropy of deterministic hashes
-    private static final String SYSTEM_PEPPER = "VOLTEX_SENTINEL_2026";
-
-    /**
-     * Generates a deterministic, non-reversible hash of a unique identifier.
-     * This "Blind Index" allows the database to locate records via a search key
-     * while the actual identifier remains encrypted and unreadable.
-     */
-    public static String generateBlindIndex(String rawId) {
-        // Concatenates ID with pepper to ensure hashes are unique to this system
-        return Integer.toHexString((rawId + SYSTEM_PEPPER).hashCode());
-    }
+    private final CryptoProperties properties;
+    private final Argon2 argon2 = Argon2Factory.create(Argon2Factory.Argon2Types.ARGON2id);
 
     /**
-     * Validates a plaintext password against a stored Argon2 hash.
-     * Uses a 'finally' block to wipe the sensitive char array from memory immediately.
+     * Precomputed dummy Argon2id hash used to equalize authentication timing
+     * when a user record does not exist.
      */
-    public static boolean verifyPassword(String hash, char[] password) {
+    private final String dummyHash;
+
+    public BlindIndexer(CryptoProperties properties) {
+        this.properties = properties;
+        char[] dummy = "voltex-dummy-timing-guard".toCharArray();
         try {
-            return argon2.verify(hash, password);
+            this.dummyHash = argon2.hash(4, 32768, 1, dummy);
         } finally {
-            // Security: Clear the memory buffer to prevent heap dumps from exposing credentials
-            argon2.wipeArray(password);
+            argon2.wipeArray(dummy);
         }
     }
 
     /**
-     * Creates a secure Argon2 hash of a user's password.
-     * Configuration: 10 iterations, 64MB memory usage, 1 parallel thread.
+     * Generates a deterministic HMAC-SHA256 blind index for normalized identifiers (e.g. email).
      */
-    public static String hashPassword(char[] password) {
+    public String generateBlindIndex(String rawIdentifier) {
+        if (rawIdentifier == null || rawIdentifier.isBlank()) {
+            throw new IllegalArgumentException("Identifier for blind indexing must not be blank.");
+        }
+        String normalized = rawIdentifier.trim().toLowerCase(Locale.ROOT);
         try {
-            // High-cost parameters selected to deter brute-force and rainbow table attacks
-            return argon2.hash(10, 65536, 1, password);
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(properties.getBlindIndexPepperBytes(), "HmacSHA256"));
+            byte[] digest = mac.doFinal(normalized.getBytes(StandardCharsets.UTF_8));
+            return HEX.formatHex(digest);
+        } catch (Exception e) {
+            throw new IllegalStateException("HMAC-SHA256 blind indexing failed", e);
+        }
+    }
+
+    /**
+     * Verifies a password against an Argon2id hash and wipes the char array.
+     */
+    public boolean verifyPassword(String hash, char[] password) {
+        try {
+            if (hash == null || hash.isBlank() || password == null) {
+                argon2.verify(dummyHash, "invalid".toCharArray());
+                return false;
+            }
+            return argon2.verify(hash, password);
         } finally {
-            // Security: Securely wipe the plaintext password array
+            if (password != null) {
+                argon2.wipeArray(password);
+            }
+        }
+    }
+
+    /**
+     * Performs a dummy Argon2id verification to prevent user enumeration via timing side-channels.
+     */
+    public void verifyDummy(char[] password) {
+        try {
+            argon2.verify(dummyHash, password != null ? password : "invalid".toCharArray());
+        } finally {
+            if (password != null) {
+                argon2.wipeArray(password);
+            }
+        }
+    }
+
+    /**
+     * Hashes a password with Argon2id (4 iterations, 32 MiB memory, 1 thread) and wipes the char array.
+     */
+    public String hashPassword(char[] password) {
+        if (password == null || password.length == 0) {
+            throw new IllegalArgumentException("Password must not be empty.");
+        }
+        try {
+            return argon2.hash(4, 32768, 1, password);
+        } finally {
             argon2.wipeArray(password);
         }
     }
