@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: idea-voltex
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: MONGODB_URI
+        sync: false
+      - key: VOLTEX_MONGO_TRANSACTIONS
+        value: "true"
+      - key: VOLTEX_MASTER_KEY
+        generateValue: true
+      - key: VOLTEX_BLIND_INDEX_PEPPER
+        generateValue: true
+      - key: VOLTEX_DEFAULT_CIPHER
+        value: ASCON_128
+      - key: VOLTEX_ALLOW_DEV_DEFAULTS
+        value: "false"

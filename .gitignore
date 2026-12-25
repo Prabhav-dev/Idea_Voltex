@@ -1,7 +1,7 @@
 # --- IDEA_VOLTEX Security Shield ---
 # Never commit your database credentials or crypto keys!
-src/main/resources/application.properties
-src/main/resources/application.yml
+.env
+.env.local
 *.key
 *.pem
 
