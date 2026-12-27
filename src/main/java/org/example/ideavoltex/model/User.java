@@ -41,7 +41,7 @@ public class User {
     private String encryptedAccountNumber;
 
     /** HMAC-SHA256 blind index of the normalized account number. */
-    @Indexed(unique = true)
+    @Indexed(unique = true, sparse = true)
     private String accountBlindIndex;
 
     /** AEAD-encrypted BigDecimal wallet balance (bound with blindIndex as AAD). */
