@@ -10,6 +10,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
@@ -48,14 +50,9 @@ public class CryptoProperties {
         if (masterKeyHex == null || masterKeyHex.isBlank()) {
             throw new IllegalStateException("VOLTEX_MASTER_KEY (voltex.crypto.master-key-hex) must be configured.");
         }
-        byte[] keyBytes;
-        try {
-            keyBytes = HexFormat.of().parseHex(masterKeyHex.trim());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalStateException("voltex.crypto.master-key-hex must be valid hex.", e);
-        }
+        byte[] keyBytes = getMasterKeyBytes();
         if (keyBytes.length < 32) {
-            throw new IllegalStateException("voltex.crypto.master-key-hex must be at least 32 bytes (64 hex chars).");
+            throw new IllegalStateException("VOLTEX_MASTER_KEY must provide at least 32 bytes.");
         }
         if (blindIndexPepper == null || blindIndexPepper.trim().getBytes(StandardCharsets.UTF_8).length < 16) {
             throw new IllegalStateException("VOLTEX_BLIND_INDEX_PEPPER must be at least 16 bytes.");
@@ -69,7 +66,19 @@ public class CryptoProperties {
     }
 
     public byte[] getMasterKeyBytes() {
-        return HexFormat.of().parseHex(masterKeyHex.trim());
+        String trimmed = masterKeyHex.trim();
+        if (trimmed.length() >= 64 && trimmed.matches("^[0-9a-fA-F]+$") && (trimmed.length() & 1) == 0) {
+            return HexFormat.of().parseHex(trimmed);
+        }
+        byte[] raw = trimmed.getBytes(StandardCharsets.UTF_8);
+        if (raw.length < 16) {
+            throw new IllegalStateException("VOLTEX_MASTER_KEY must be at least 64 hex chars or 16+ characters.");
+        }
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(raw);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
     }
 
     public byte[] getBlindIndexPepperBytes() {

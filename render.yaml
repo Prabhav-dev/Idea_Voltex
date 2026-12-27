@@ -11,6 +11,8 @@ services:
         sync: false
       - key: VOLTEX_MONGO_TRANSACTIONS
         value: "true"
+      - key: VOLTEX_MONGO_AUTO_INDEX
+        value: "true"
       - key: VOLTEX_MASTER_KEY
         generateValue: true
       - key: VOLTEX_BLIND_INDEX_PEPPER
