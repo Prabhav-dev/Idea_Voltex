@@ -5,9 +5,9 @@ COPY pom.xml .
 COPY src ./src
 RUN mvn clean package -DskipTests
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21-jre-jammy
 WORKDIR /app
-RUN addgroup -S voltex && adduser -S voltex -G voltex
+RUN groupadd -r voltex && useradd -r -g voltex voltex
 COPY --from=build /app/target/IDEA_VOLTEX-1.0-SNAPSHOT.jar app.jar
 USER voltex
 EXPOSE 8080
